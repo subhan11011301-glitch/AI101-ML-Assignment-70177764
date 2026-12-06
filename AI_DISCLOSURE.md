@@ -1,14 +1,10 @@
-# AI Usage Disclosure
+# AI Use Disclosure
 
-This document records the use of AI tools during the completion of the AI-101 Machine Learning assignment (`AI101-ML-Assignment-70177764`).
+I used Antigravity AI coding assistant (Gemini 4 Hydrogen) for repository scaffolding, structuring and generating Python code for `A1_Breast_Cancer/A1_notebook.ipynb`, and formatting the IEEE two-column LaTeX report (`A1_Breast_Cancer/report/source/70177764_A1_Report.tex`).
 
-## Tools Used
+The following parts were generated or substantially assisted by AI:
+- Initial repository directory structure, `.gitignore`, `requirements.txt`, and dataset documentation templates.
+- Cells 1–6 of `A1_Breast_Cancer/A1_notebook.ipynb` (reproducibility setup, dataset loading and label remapping, EDA correlation analysis, 5-fold stratified `GridSearchCV` pipelines, threshold sweep, correlation pruning check, and figure generation for `fig1_eda.png` and `fig2_results.png`).
+- LaTeX typesetting and drafting of Sections 1–7 in `A1_Breast_Cancer/report/source/70177764_A1_Report.tex`.
 
-| Tool / Assistant | Purpose | Scope |
-| --- | --- | --- |
-| Antigravity (AI Coding Assistant) | Repository scaffolding | Initial creation of directory structure, `.gitignore`, `requirements.txt`, and documentation templates |
-
-## Academic Integrity Statement
-
-- All experimental design, model training, evaluation, analysis, and final written interpretations are reviewed and verified by the author.
-- Update the table above as additional AI assistance (if any) is used across tasks A1, B3, and C2.
+I verified this content by executing all notebook cells end-to-end via `jupyter nbconvert`, visually inspecting `fig1_eda.png` and `fig2_results.png`, and cross-checking every metric in Tables 1–3 against the executed notebook outputs. All experiments, results, and analysis in this repository and report were produced and checked by me, and I take full responsibility for this work.
