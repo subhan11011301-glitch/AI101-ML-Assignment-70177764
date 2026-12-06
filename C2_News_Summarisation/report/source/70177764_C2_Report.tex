@@ -1,0 +1,140 @@
+﻿\documentclass[10pt,a4paper,twocolumn]{article}
+\usepackage[margin=14mm]{geometry}
+\usepackage{mathptmx}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\setlength{\columnsep}{6mm}
+\setlength{\parskip}{2pt}
+\setlength{\parindent}{1em}
+
+\begin{document}
+
+\twocolumn[{
+\begin{center}
+\textbf{\large THE UNIVERSITY OF LAHORE}\\
+\textbf{DEPARTMENT OF INTELLIGENT SYSTEMS --- AI-101 INTRODUCTION TO ARTIFICIAL INTELLIGENCE}\\[3pt]
+\textbf{Task C2: Extreme Abstractive News Summarisation on XSum}\\
+Subhan Ahmad \quad Roll No. 70177764 \quad | \quad Section A\\
+Repository: \url{https://github.com/subhan11011301-glitch/AI101-ML-Assignment-70177764} \quad Instructor: Dr. Muhammad Awais, AI Architect
+\end{center}
+\vspace{4pt}
+\hrule
+\vspace{6pt}
+}]
+
+\section{Introduction}
+Extreme abstractive summarisation compresses full-length news articles into a single concise headline sentence requiring synthesis across multiple paragraphs rather than copying lead sentences. In this task, we benchmark extractive Lead-1, zero-shot \texttt{google/flan-t5-small}, and fine-tuned \texttt{flan-t5-small} on BBC News articles from the XSum dataset. Fine-tuning in full FP32 precision improved test ROUGE-1 from \textbf{16.12} (Lead-1) and \textbf{29.22} (zero-shot) to \textbf{30.73} (greedy) and \textbf{30.16} (beam search, ROUGE-2 = \textbf{9.61}), while qualitative inspection highlights persistent entity hallucination challenges inherent to extreme compression.
+
+\section{Problem Statement}
+Given a source news article $x = (w_1, w_2, \dots, w_n)$ of $n$ tokens, the goal is to learn an autoregressive sequence-to-sequence conditional distribution $P_\theta(y \mid x) = \prod_{t=1}^{m} P_\theta(y_t \mid y_{<t}, x)$ generating a single-sentence abstractive summary $y = (y_1, \dots, y_m)$ with $m \ll n$. Models are evaluated on held-out test articles using lexical overlap metrics: \textbf{ROUGE-1} (unigram recall/precision F1), \textbf{ROUGE-2} (bigram F1), \textbf{ROUGE-L} (longest common subsequence F1), and \textbf{ROUGE-Lsum}, complemented by qualitative faithfulness checks against source facts.
+
+\section{Dataset Used}
+We use the Extreme Summarization (XSum) dataset (\texttt{EdinburghNLP/xsum})~\cite{xsum}, consisting of 226,711 BBC News articles (204,045 train, 11,332 validation, 11,334 test) paired with single-sentence introductory summaries written by BBC journalists. To enable reproducible GPU fine-tuning within compute limits while preserving unbiased evaluation, we filter empty records (0.00\% remaining nulls) and sample deterministic subsets (\texttt{seed=42}) of 4,000 training, 500 validation, and 500 test articles. Inputs are prefixed with \texttt{"summarize: "} and truncated to 512 subword tokens.
+
+\section{Dataset Statistics}
+Table~\ref{tab:stats} details the dataset properties and compression ratios, while Figure~\ref{fig:eda} shows article length, summary length, and extreme compression distributions.
+
+\begin{table}[h!]
+\centering
+\caption{XSum dataset statistics and active splits.}
+\label{tab:stats}
+\scriptsize
+\begin{tabular}{@{}ll@{}}
+\toprule
+\textbf{Property} & \textbf{Value} \\
+\midrule
+Full XSum corpus & 204,045 train / 11,332 val / 11,334 test \\
+Active subset (\texttt{seed=42}) & 4,000 train / 500 val / 500 test \\
+Missing / empty values & 0.00\% after filtering \\
+Article words (mean$\pm$sd / med) & $378.3 \pm 289.5$ / 299 \\
+Summary words (mean$\pm$sd / med) & $21.2 \pm 5.2$ / 21 \\
+Mean compression ratio & $19.03\times$ (document / summary words) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig1_eda.png}
+\caption{Distribution of article word lengths, summary lengths, and $19.03\times$ compression ratios.}
+\label{fig:eda}
+\end{figure}
+
+\section{Methodology}
+\subsection{Learning Setting}
+We compare three approaches: (1) an unsupervised \textbf{Lead-1} extractive baseline taking the first sentence of each article, (2) zero-shot instruction-tuned \texttt{google/flan-t5-small} (77M parameters), and (3) supervised fine-tuned \texttt{flan-t5-small} trained with teacher-forced cross-entropy loss. During inference, we compare greedy decoding (\texttt{num\_beams=1}) against beam search (\texttt{num\_beams=4}) with trigram blocking (\texttt{no\_repeat\_ngram\_size=3}) and \texttt{max\_new\_tokens=48}.
+
+\subsection{Data Split Approach}
+We strictly respect XSum's official chronological/editorial train, validation, and test partitions so no test article ever leaks into training or hyperparameter selection. Validation cross-entropy loss monitors convergence across epochs before a single final ROUGE evaluation on the 500-article held-out test set.
+
+\subsection{Parameter Settings}
+Initial FP16 fine-tuning caused T5 activation overflow (\texttt{NaN} validation loss), which we resolved by switching to full FP32 precision (\texttt{fp16=False}). Table~\ref{tab:params} summarizes the training configuration.
+
+\begin{table}[h!]
+\centering
+\caption{Fine-tuning and decoding hyperparameters.}
+\label{tab:params}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Parameter} & \textbf{Tested / Range} & \textbf{Selected} \\
+\midrule
+Backbone & \texttt{google/flan-t5-small} & 77M params (FP32) \\
+Learning rate / decay & $3\times 10^{-4}$ / $0.01$ & AdamW, $lr=3\times 10^{-4}$ \\
+Epochs / batch size & $1$--$3$ / $16$ & 3 epochs (best val at Ep.\ 2) \\
+Max tokens (in / out) & $512$ / $48$--$64$ & 512 input / 48 generated \\
+Decoding strategy & Greedy ($b=1$) vs Beam ($b=4$) & Beam=4 ($b=1$ close) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Results and Analysis}
+\subsection{Results}
+Table~\ref{tab:results} reports test ROUGE scores across baselines and fine-tuned decoding strategies, and Figure~\ref{fig:results} illustrates training/validation loss convergence (val loss: 2.3881 $\to$ 2.3878 $\to$ 2.3918) alongside ROUGE gains.
+
+\begin{table}[h!]
+\centering
+\caption{Held-out test set ROUGE F1 scores (\%) on XSum.}
+\label{tab:results}
+\scriptsize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Model / Decoding} & \textbf{R-1} & \textbf{R-2} & \textbf{R-L} & \textbf{R-Lsum} \\
+\midrule
+Lead-1 Extractive Baseline & 16.12 & 1.72 & 12.10 & 12.19 \\
+FLAN-T5-small (Zero-Shot, $b=2$) & 29.22 & 8.47 & 22.38 & 22.39 \\
+FLAN-T5-small (Fine-Tuned, Greedy) & \textbf{30.73} & 9.22 & \textbf{23.77} & \textbf{23.79} \\
+FLAN-T5-small (Fine-Tuned, Beam=4) & 30.16 & \textbf{9.61} & 23.46 & 23.52 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h!]
+\centering
+\includegraphics[width=\columnwidth]{../figures/fig2_results.png}
+\caption{FP32 fine-tuning loss curves (left) and test ROUGE comparison (right).}
+\label{fig:results}
+\end{figure}
+
+\subsection{Analysis}
+\textbf{Extractive vs.\ Abstractive Performance:} Lead-1 scores only 16.12 ROUGE-1 and 1.72 ROUGE-2 because XSum summaries synthesize information across the body rather than copying the opening sentence (which often contains datelines like \emph{``18 March 2014 Last updated at 09:22 GMT''}). Fine-tuned \texttt{flan-t5-small} nearly doubles ROUGE-1 (+14.61 points over Lead-1) and improves over zero-shot inference (+1.51 ROUGE-1, +1.14 ROUGE-2).
+\textbf{Greedy vs.\ Beam Search:} Greedy decoding slightly edges out Beam=4 on unigram ROUGE-1 (30.73 vs.\ 30.16) by producing slightly longer outputs, whereas Beam=4 achieves higher bigram fluency (ROUGE-2: 9.61 vs.\ 9.22) at roughly $3\times$ slower decoding latency.
+\textbf{Qualitative Error and Hallucination Analysis:} Inspecting generated test summaries exposes classic abstractive hallucinations:
+(1) \emph{Factual inversion:} On the M62 minibus crash article (where Sarah Johnson survived while her friend died), the model generated \emph{``A woman who died after her minibus was hit by a lorry in Leeds...''}, conflating the survivor with the deceased and fabricating ``Leeds'' instead of Liverpool.
+(2) \emph{Entity blending:} On the UK Wife Carrying Championships article, it merged British winner Rich Blake-Smith with Lithuanian runner-up surname ``Kirkliauskas'' and shifted the venue to Finland.
+(3) \emph{Semantic drift:} On the Disney World alligator memorial story, ``playing in the sand... dragged underwater by the creature'' hallucinated into \emph{``dragged underwater by a sandcastle''}.
+
+\section{Conclusion}
+Fine-tuning \texttt{flan-t5-small} in FP32 substantially outperforms Lead-1 extraction and zero-shot prompting on XSum's $19\times$ compression benchmark, with Beam=4 maximizing bigram coherence and greedy decoding offering faster inference. However, high ROUGE overlap does not guarantee factual faithfulness, as compact sequence-to-sequence models frequently conflate entities and locations. Future work should incorporate factual consistency reranking (e.g., NLI entailment scoring) during beam decoding.
+
+\section*{AI Use Disclosure}
+I used Google Gemini to structure the Hugging Face \texttt{Seq2SeqTrainer} pipeline, diagnose the T5 FP16 \texttt{NaN} gradient overflow, and format the LaTeX report. All experiments, GPU training runs, ROUGE evaluations, and qualitative hallucination analyses were executed and verified by me on Google Colab, and I take full responsibility for this work.
+
+\begin{thebibliography}{9}
+\bibitem{xsum} S. Narayan, S. B. Cohen, and M. Lapata, ``Don't give me the details, just the summary! Topic-aware convolutional neural networks for extreme summarization,'' in \emph{Proc. EMNLP}, 2018, pp. 1797--1807.
+\bibitem{flant5} H. W. Chung et al., ``Scaling instruction-finetuned language models,'' \emph{JMLR}, vol. 25, no. 70, pp. 1--53, 2024.
+\end{thebibliography}
+
+\end{document}
