@@ -1,0 +1,19 @@
+# Virtual environment
+venv/
+
+# Datasets (keep data/README.md tracked while ignoring downloaded data files)
+**/data/*
+!**/data/README.md
+
+# Model weights & serialized artifacts
+*.pt
+*.h5
+# Note: .gitignore does not support file-size filters (e.g., >50MB).
+# Ignoring *.pkl prevents accidentally committing large (>50MB) pickle files;
+# small .pkl files (<50MB) can be tracked explicitly with: git add -f <file.pkl>
+*.pkl
+
+# Python & Jupyter cache files
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
